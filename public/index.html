@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F2F4F6">
+<title>택체크 · 옷 택 최저가 스캐너</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+:root {
+  --bg: #F2F4F6;
+  --surface: #FFFFFF;
+  --soft: #F2F4F6;
+  --line: rgba(0,0,0,.06);
+  --text: #191F28;
+  --sub: #6B7684;
+  --mute: #8B95A1;
+  --brand: #3182F6;
+  --brand-dark: #1B64DA;
+  --brand-soft: #EBF3FF;
+  --win: #00A870;
+  --win-dark: #008A5B;
+  --win-soft: #E6F7F1;
+  --danger: #F04452;
+  --danger-soft: #FFEBED;
+  --warn: #D97706;
+  --warn-soft: #FEF3C7;
+  --key: #191F28;
+  --on-key: #FFFFFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101114;
+    --surface: #1B1D22;
+    --soft: rgba(255,255,255,.07);
+    --line: rgba(255,255,255,.08);
+    --text: #F4F5F7;
+    --sub: #B0B8C1;
+    --mute: #7E8792;
+    --brand: #4C94FF;
+    --brand-dark: #74AEFF;
+    --brand-soft: rgba(76,148,255,.15);
+    --win: #2ED19A;
+    --win-dark: #5CE0B2;
+    --win-soft: rgba(46,209,154,.14);
+    --danger: #FF6B77;
+    --danger-soft: rgba(255,107,119,.15);
+    --warn: #FBBF24;
+    --warn-soft: rgba(251,191,36,.15);
+    --key: #F4F5F7;
+    --on-key: #111214;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 18px 16px calc(94px + env(safe-area-inset-bottom));
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding: 0 2px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.beta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand-dark);
+  background: var(--brand-soft);
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+.screen { display: none; }
+.screen.active { display: grid; gap: 14px; }
+
+.scan-card {
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 26px 20px 20px;
+  text-align: center;
+}
+.scan-headline {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.32;
+  margin: 0 0 6px;
+}
+.scan-desc {
+  font-size: 14px;
+  color: var(--sub);
+  margin: 0 0 20px;
+}
+.scan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 58px;
+  border-radius: 16px;
+  background: var(--brand);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  transition: transform 120ms ease-out;
+}
+.scan-btn:active { transform: scale(.97); }
+.file-in { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.manual-toggle {
+  margin-top: 10px;
+  background: transparent;
+  border: 0;
+  color: var(--sub);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.manual-box {
+  display: none;
+  margin-top: 10px;
+  text-align: left;
+  gap: 8px;
+}
+.manual-box.open { display: grid; }
+.input {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--text);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.input:focus { box-shadow: 0 0 0 2px var(--brand); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-dark {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--key);
+  color: var(--on-key);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms ease-out;
+}
+.btn-dark:active { transform: scale(.97); }
+.btn-dark:disabled { opacity: .6; cursor: wait; }
+.status {
+  font-size: 13px;
+  color: var(--sub);
+  margin: 8px 0 0;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.preview {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 12px 14px;
+}
+.preview.show { display: flex; }
+.preview img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none; }
+.preview p { margin: 0; font-size: 13px; color: var(--sub); line-height: 1.4; }
+.preview strong { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+
+.verdict-card {
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 20px;
+}
+.status-banner {
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 14px;
+  display: none;
+}
+.status-banner.show { display: block; }
+.status-banner.store { background: var(--win-soft); }
+.status-banner.online { background: var(--danger-soft); }
+.status-banner.tie { background: var(--warn-soft); }
+.sb-pill { display: inline-block; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.store .sb-pill { color: var(--win-dark); }
+.online .sb-pill { color: var(--danger); }
+.tie .sb-pill { color: var(--warn); }
+.sb-big { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 6px; }
+.sb-big span { font-size: 16px; font-weight: 600; color: var(--sub); margin-left: 4px; }
+.sb-sub { font-size: 13px; color: var(--sub); margin: 0; line-height: 1.45; }
+
+.mall-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--text);
+}
+.mall-row:last-child { border-bottom: 0; padding-bottom: 4px; }
+.mall-row img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; background: var(--soft); }
+.m-left { flex: 1; min-width: 0; }
+.m-name { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); margin-top: 3px; }
+.m-price { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark); }
+
+.quick-links {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+.q-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+.disclaimer { font-size: 12px; color: var(--mute); line-height: 1.5; text-align: center; margin: 4px 6px 0; }
+
+.card { background: var(--surface); border-radius: 24px; padding: 20px; }
+.card h2 { font-size: 17px; font-weight: 800; margin: 0 0 12px; }
+.tip-text { font-size: 14px; color: var(--sub); line-height: 1.6; margin: 0; }
+.tip-text strong { color: var(--text); }
+
+.hist-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hist-btn:last-child { border-bottom: 0; padding-bottom: 2px; }
+.h-title { font-size: 15px; font-weight: 700; }
+.h-sub { font-size: 12px; color: var(--sub); margin-top: 2px; }
+.h-pill { flex: none; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+.h-pill.store { background: var(--win-soft); color: var(--win-dark); }
+.h-pill.online { background: var(--danger-soft); color: var(--danger); }
+.h-pill.tie { background: var(--warn-soft); color: var(--warn); }
+
+.bottom-nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+}
+.nav-inner { width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 50px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.nav-btn.active { color: var(--text); }
+.ico { width: 21px; height: 21px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">🏷️ 택체크</div>
+    <span class="beta">실시간 검색</span>
+  </header>
+
+  <main id="scr-scan" class="screen active">
+    <section class="scan-card">
+      <h1 class="scan-headline">이 옷, 매장이 더 쌀까?</h1>
+      <p class="scan-desc">아울렛·백화점 택만 찍어 보세요</p>
+      <input id="fileInput" class="file-in" type="file" accept="image/*" capture="environment">
+      <label for="fileInput" class="scan-btn">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        택 사진 찍어서 바로 비교
+      </label>
+      <p id="ocrStatus" class="status"></p>
+      <button id="toggleManual" type="button" class="manual-toggle">품번·매장가 직접 입력하기</button>
+      <div id="manualBox" class="manual-box open">
+        <input id="name" class="input" type="text" placeholder="상품명 (선택, 예: 스노우피크 퍼피나)">
+        <div class="row2">
+          <input id="code" class="input" type="text" placeholder="품번 (예: S25WWF-DJ21)">
+          <input id="store" class="input" type="number" inputmode="numeric" placeholder="매장 할인가(원)">
+        </div>
+        <button id="searchBtn" type="button" class="btn-dark">네이버 쇼핑 최저가 비교</button>
+        <p id="searchStatus" class="status"></p>
+      </div>
+    </section>
+
+    <div id="preview" class="preview">
+      <img id="previewImg" alt="선택한 택 사진">
+      <p><strong id="previewName">택 사진 선택됨</strong>읽어 온 품번과 매장가를 확인하고 비교를 눌러 주세요.</p>
+    </div>
+
+    <section class="verdict-card">
+      <div id="verdict" class="status-banner">
+        <span id="vPill" class="sb-pill"></span>
+        <p id="vBig" class="sb-big"></p>
+        <p id="vSub" class="sb-sub"></p>
+      </div>
+      <div id="results"><p class="disclaimer" style="margin:8px 0">품번과 매장가를 넣고 검색하면 실시간 최저가가 바로 떠요.</p></div>
+      <div class="quick-links">
+        <a id="qNaver" class="q-link" href="https://search.shopping.naver.com/" target="_blank" rel="noopener">네이버 쇼핑</a>
+        <a id="qCoupang" class="q-link" href="https://www.coupang.com/" target="_blank" rel="noopener">쿠팡 검색</a>
+        <a id="qMusinsa" class="q-link" href="https://www.musinsa.com/" target="_blank" rel="noopener">무신사 검색</a>
+      </div>
+    </section>
+
+    <p class="disclaimer">
+      가격에는 배송비·특정 사이즈 품절이 반영되지 않을 수 있어요.<br>
+      쿠팡·무신사 가격은 위 검색 버튼으로 한 번 더 확인해 주세요.
+    </p>
+  </main>
+
+  <main id="scr-tips" class="screen">
+    <section class="card">
+      <h2>홈 화면 / 네이버앱 추가 방법</h2>
+      <p class="tip-text">
+        • <strong>아이폰(Safari)</strong>: 아래 공유 버튼 → <strong>홈 화면에 추가</strong><br>
+        • <strong>안드로이드(Chrome)</strong>: 오른쪽 위 점 3개 → <strong>홈 화면에 추가</strong><br>
+        • <strong>네이버앱</strong>: 오른쪽 아래 두 줄(≡) → <strong>현재 페이지 저장 / 메인에 추가</strong><br><br>
+        카메라가 네이버앱 안에서 막힐 때는 홈 화면에 추가해서 열면 훨씬 매끄럽게 열려요!
+      </p>
+    </section>
+  </main>
+
+  <main id="scr-history" class="screen">
+    <section class="card">
+      <h2>최근 스캔 기록</h2>
+      <div id="histList"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="bottom-nav" aria-label="하단 메뉴">
+  <div class="nav-inner">
+    <button type="button" class="nav-btn active" data-nav="scan">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      <span>택 스캔</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="tips">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span>추가 방법</span>
+    </button>
+    <button type="button" class="nav-btn" data-nav="history">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span>최근 기록</span>
+    </button>
+  </div>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n || 0).toLocaleString("ko-KR");
+const strip = s => (s || "").replace(/<[^>]+>/g, "");
+
+function switchTab(id) {
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.nav === id));
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "scr-" + id));
+  if (id === "history") renderHistory();
+}
+
+function updateQuickLinks(q) {
+  const e = encodeURIComponent(q);
+  $("qNaver").href = "https://search.shopping.naver.com/search/all?query=" + e;
+  $("qCoupang").href = "https://www.coupang.com/np/search?q=" + e;
+  $("qMusinsa").href = "https://www.musinsa.com/search/goods?keyword=" + e;
+}
+
+function renderResults(items, store) {
+  if (!items.length) {
+    $("verdict").className = "status-banner";
+    $("results").innerHTML = '<p class="disclaimer" style="margin:8px 0">검색 결과가 없어요. 품번 띄어쓰기나 쿠팡·무신사 버튼을 눌러 보세요.</p>';
+    return;
+  }
+  const lowest = Math.min(...items.map(i => Number(i.lprice)));
+  if (store > 0) {
+    const diff = lowest - store;
+    const mode = diff > 0 ? "store" : diff < 0 ? "online" : "tie";
+    $("verdict").className = "status-banner show " + mode;
+    $("vPill").textContent = diff > 0 ? "매장에서 바로 사도 이득!" : diff < 0 ? "잠깐! 온라인이 더 싸요" : "매장과 온라인 가격 동일";
+    $("vBig").innerHTML = diff === 0 ? "0<span>원 차이</span>" : fmt(Math.abs(diff)) + "<span>" + (diff > 0 ? "원 더 싸요" : "원 아낄 수 있어요") + "</span>";
+    $("vSub").textContent = "매장 " + fmt(store) + "원 vs 온라인 최저 " + fmt(lowest) + "원";
+  } else {
+    $("verdict").className = "status-banner";
+  }
+  $("results").innerHTML = items.map((i, idx) => `
+    <a class="mall-row" href="${i.link}" target="_blank" rel="noopener">
+      <img src="${i.image}" alt="">
+      <div class="m-left">
+        <div class="m-name">${strip(i.title)}</div>
+        <div class="m-meta">${i.mallName || "판매처"}${idx === 0 ? ' <span class="badge">최저</span>' : ""}</div>
+      </div>
+      <div class="m-price">${fmt(i.lprice)}원</div>
+    </a>`).join("");
+}
+
+function renderHistory() {
+  const list = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("tc:")) {
+      try { list.push(JSON.parse(localStorage.getItem(k))); } catch {}
+    }
+  }
+  list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  $("histList").innerHTML = list.length ? list.slice(0, 12).map((d, idx) => {
+    const mode = d.diff > 0 ? "store" : d.diff < 0 ? "online" : "tie";
+    const label = d.diff > 0 ? "매장 승" : d.diff < 0 ? "온라인 승" : "비교";
+    return `<button type="button" class="hist-btn" data-idx="${idx}">
+      <div><div class="h-title">${d.name || d.code}</div><div class="h-sub">${d.code} · 매장 ${fmt(d.store)}원</div></div>
+      <span class="h-pill ${mode}">${label}</span>
+    </button>`;
+  }).join("") : '<p class="disclaimer" style="padding:18px 0">아직 비교한 기록이 없어요.<br>택 스캔 탭에서 검색하면 여기에 쌓여요.</p>';
+
+  $("histList").querySelectorAll(".hist-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const d = list[Number(btn.dataset.idx)];
+      $("name").value = d.name || "";
+      $("code").value = d.code || "";
+      $("store").value = d.store || "";
+      updateQuickLinks(d.code || d.name || "");
+      renderResults(d.items || [], d.store || 0);
+      switchTab("scan");
+    });
+  });
+}
+
+document.querySelectorAll(".nav-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.nav)));
+$("toggleManual").addEventListener("click", () => $("manualBox").classList.toggle("open"));
+
+$("fileInput").addEventListener("change", async ev => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  $("previewImg").src = URL.createObjectURL(file);
+  $("previewName").textContent = file.name;
+  $("preview").classList.add("show");
+  $("ocrStatus").textContent = "택 사진에서 품번·가격 읽는 중...";
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await fetch("/api/ocr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: reader.result })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "인식 실패");
+      if (data.name) $("name").value = data.name;
+      if (data.code) $("code").value = data.code;
+      if (data.storePrice) $("store").value = data.storePrice;
+      $("manualBox").classList.add("open");
+      $("ocrStatus").textContent = "인식 완료! 아래 값을 확인하고 비교를 눌러 주세요.";
+    } catch (err) {
+      $("manualBox").classList.add("open");
+      $("ocrStatus").textContent = "사진 자동 인식은 아직 미연결이에요. 아래에 품번을 직접 입력해 주세요.";
+    }
+  };
+  reader.readAsDataURL(file);
+});
+
+$("searchBtn").addEventListener("click", async () => {
+  const code = $("code").value.trim();
+  const name = $("name").value.trim();
+  const store = Number($("store").value || 0);
+  const query = code || name;
+  if (!query) {
+    $("searchStatus").textContent = "품번이나 상품명을 먼저 입력해 주세요.";
+    return;
+  }
+  updateQuickLinks(query);
+  $("searchBtn").disabled = true;
+  $("searchStatus").textContent = "네이버 쇼핑에서 최저가 찾는 중...";
+  try {
+    const res = await fetch("/api/search?q=" + encodeURIComponent(query));
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "조회 실패");
+    const items = data.items || [];
+    renderResults(items, store);
+    if (items.length) {
+      const lowest = Math.min(...items.map(i => Number(i.lprice)));
+      const diff = store > 0 ? lowest - store : 0;
+      try {
+        localStorage.setItem("tc:" + query.replace(/\s+/g, "_"), JSON.stringify({
+          name: name || query, code: code || query, store, diff, items: items.slice(0, 5), ts: Date.now()
+        }));
+      } catch {}
+    }
+    $("searchStatus").textContent = items.length ? items.length + "건 조회 완료 (배송비·옵션 별도 확인)" : "";
+  } catch (err) {
+    $("searchStatus").textContent = "조회 오류: " + err.message;
+  } finally {
+    $("searchBtn").disabled = false;
+  }
+});
+
+renderHistory();
+</script>
+</body>
+</html>
