@@ -23,7 +23,7 @@ export default async function handler(req, res) {
       '형식: {"name":"","code":"","storePrice":0}. 없는 항목은 빈 문자열 또는 0.';
 
     const r = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=" +
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" +
         encodeURIComponent(key),
       {
         method: "POST",
