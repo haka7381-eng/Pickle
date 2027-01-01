@@ -186,13 +186,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 1) 화장품 / 굿즈: Google Shopping이 제품명 검색에 강하므로 이름 검색 우선!
+    // 1) 화장품 / 굿즈: Google 웹 검색(/search) 우선! (한국 브랜드·용량·시리즈 정확도 훨씬 높음)
     if (category === "beauty" || category === "goods") {
       const primaryQuery = barcode && fallbackName ? fallbackName : q;
-      const shopItems = await searchShopping(primaryQuery);
-      if (shopItems.length > 0) {
-        return res.status(200).json({ mode: "shopping", category, items: shopItems });
-      }
       const webItems = await searchWeb(barcode ? (fallbackName || barcode) : primaryQuery, "");
       let priced = webItems.filter(i => i.lprice > 0).sort((a, b) => a.lprice - b.lprice);
       if (priced.length >= 3) {
@@ -201,10 +197,21 @@ export default async function handler(req, res) {
         if (sane.length > 0) priced = sane;
       }
       const unpriced = webItems.filter(i => i.lprice === 0).slice(0, 3);
+      if (priced.length > 0) {
+        return res.status(200).json({
+          mode: "web",
+          category,
+          items: priced.concat(unpriced).slice(0, 8)
+        });
+      }
+      const shopItems = await searchShopping(primaryQuery);
+      if (shopItems.length > 0) {
+        return res.status(200).json({ mode: "shopping", category, items: shopItems });
+      }
       return res.status(200).json({
-        mode: priced.length ? "web" : (unpriced.length ? "web_links" : "empty"),
+        mode: unpriced.length ? "web_links" : "empty",
         category,
-        items: priced.concat(unpriced).slice(0, 8)
+        items: unpriced.slice(0, 6)
       });
     }
 
