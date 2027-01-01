@@ -598,7 +598,7 @@ function renderResults(items, store) {
   }
   $("results").innerHTML = items.map((i, idx) => `
     <a class="mall-row" href="${i.link}" target="_blank" rel="noopener">
-      ${i.image ? `<img class="mall-thumb" src="${i.image}" alt="">` : `<div class="mall-thumb">🏷️</div>`}
+      ${i.image ? `<img class="mall-thumb" src="${i.image}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=\\'mall-thumb\\'>🏷️</div>'">` : `<div class="mall-thumb">🏷️</div>`}
       <div class="m-left">
         <div class="m-name">${strip(i.title)}</div>
         <div class="m-meta">${i.mallName || "판매처"}${i.delivery ? " · " + strip(i.delivery) : ""}${idx === 0 && Number(i.lprice) > 0 ? ' <span class="badge">최저</span>' : ""}</div>

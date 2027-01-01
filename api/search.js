@@ -225,11 +225,47 @@ export default async function handler(req, res) {
         rawPrice: lowest ? ("₩" + lowest.toLocaleString("ko-KR")) : "",
         mallName: mallFromUrl(r.link || ""),
         link: r.link || "",
-        image: "",
+        image: r.imageUrl || r.thumbnailUrl || "",
         delivery: lowest ? "웹 검색 추출 · 상세 확인" : "판매처에서 가격 확인"
       });
     }
     return out;
+  }
+
+  async function fetchImages(targetQuery) {
+    try {
+      const imgRes = await fetch("https://google.serper.dev/images", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ q: targetQuery, gl: "kr", hl: "ko", num: 8 })
+      });
+      if (!imgRes.ok) return [];
+      const imgData = await imgRes.json();
+      return Array.isArray(imgData.images) ? imgData.images : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function attachImages(list, imgList) {
+    if (!Array.isArray(list) || !list.length || !Array.isArray(imgList) || !imgList.length) return list;
+    const pool = imgList
+      .map(im => ({
+        url: im.thumbnailUrl || im.imageUrl || "",
+        domain: (im.domain || "").toLowerCase(),
+        link: im.link || ""
+      }))
+      .filter(im => im.url);
+    if (!pool.length) return list;
+    let cursor = 0;
+    return list.map(item => {
+      if (item.image) return item;
+      let host = "";
+      try { host = new URL(item.link || "").hostname.toLowerCase().replace(/^www\.|^m\./, ""); } catch {}
+      const byDomain = pool.find(im => host && (im.domain.includes(host) || im.link.includes(host)));
+      const pick = byDomain ? byDomain.url : pool[cursor++ % pool.length].url;
+      return { ...item, image: pick };
+    });
   }
 
   async function searchShopping(targetQuery) {
@@ -257,10 +293,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 1) 화장품 / 굿즈: Google 웹 검색(/search) 우선! (한국 브랜드·용량·시리즈 정확도 훨씬 높음)
+    // 1) 화장품 / 굿즈: Google 웹 검색(/search) + 이미지 검색(/images) 병렬!
     if (category === "beauty" || category === "goods") {
       const primaryQuery = barcode && fallbackName ? fallbackName : q;
-      const webItems = await searchWeb(barcode ? (fallbackName || barcode) : primaryQuery, "");
+      const imgQuery = barcode ? (fallbackName || barcode) : primaryQuery;
+      const [webItems, imgList] = await Promise.all([
+        searchWeb(imgQuery, ""),
+        fetchImages(imgQuery)
+      ]);
       let priced = webItems.filter(i => i.lprice > 0).sort((a, b) => a.lprice - b.lprice);
       if (priced.length >= 3) {
         const median = priced[Math.floor(priced.length / 2)].lprice;
@@ -272,7 +312,7 @@ export default async function handler(req, res) {
         return res.status(200).json({
           mode: "web",
           category,
-          items: priced.concat(unpriced).slice(0, 8)
+          items: attachImages(priced.concat(unpriced).slice(0, 8), imgList)
         });
       }
       const shopItems = await searchShopping(primaryQuery);
@@ -282,13 +322,17 @@ export default async function handler(req, res) {
       return res.status(200).json({
         mode: unpriced.length ? "web_links" : "empty",
         category,
-        items: unpriced.slice(0, 6)
+        items: attachImages(unpriced.slice(0, 6), imgList)
       });
     }
 
-    // 2) 옷: 품번이 있으면 웹 검색 정확 매칭 + 바코드 끝자리 자동 축약
+    // 2) 옷: 품번이 있으면 웹 검색 정확 매칭 + 바코드 끝자리 자동 축약 + 이미지 병렬
     let usedCode = code;
-    let items = await searchWeb(q, code);
+    const [firstItems, imgList] = await Promise.all([
+      searchWeb(q, code),
+      fetchImages(code || q)
+    ]);
+    let items = firstItems;
     if (code && items.length === 0 && code.length >= 12) {
       for (const trim of [6, 5, 3]) {
         const shortCode = code.slice(0, code.length - trim);
@@ -315,7 +359,7 @@ export default async function handler(req, res) {
         mode: "web",
         category,
         codeDetected: usedCode || null,
-        items: pricedWeb.concat(unpricedWeb).slice(0, 8)
+        items: attachImages(pricedWeb.concat(unpricedWeb).slice(0, 8), imgList)
       });
     }
 
@@ -324,7 +368,7 @@ export default async function handler(req, res) {
         mode: "web_links",
         category,
         codeDetected: code,
-        items: items.slice(0, 6)
+        items: attachImages(items.slice(0, 6), imgList)
       });
     }
 
