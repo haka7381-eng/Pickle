@@ -5,6 +5,29 @@
 // 2) 화장품·굿즈 및 일반 키워드 → Google 웹 검색(/search) + 필요 시 Google Shopping(/shopping) 보조 조회
 // 3) CDN 캐시(1시간)로 동일 검색어 중복 크레딧 소모 방지
 
+const BLOCKED_WORDS = [
+  // 욕설·비속어
+  "시발", "씨발", "씨팔", "시팔", "씹할", "ㅅㅂ", "ㅆㅂ", "병신", "ㅂㅅ", "개새끼", "새끼", "개색기",
+  "존나", "ㅈㄴ", "지랄", "ㅈㄹ", "닥쳐", "꺼져", "쌍년", "쌍놈", "년놈", "좆", "보지", "자지", "창녀", "걸레",
+  "fuck", "shit", "bitch", "asshole", "bastard", "dick", "pussy",
+  // 19금·성인
+  "성인용품", "야동", "야설", "섹스", "자위", "딜도", "오나홀", "리얼돌", "바이브레이터",
+  "포르노", "에로", "19금", "성매매", "조건만남", "출장안마", "오피", "룸살롱", "유흥업소",
+  "porn", "hentai", "nsfw", "xxx", "sextoy", "onlyfans",
+  // 불법·유해
+  "필로폰", "대마초", "마약", "코카인", "헤로인", "케타민", "불법도박", "사설토토", "바카라", "카지노"
+];
+
+function hasBlockedWord(text) {
+  if (!text) return false;
+  const raw = String(text).toLowerCase();
+  const compact = raw.replace(/[\s._\-*!?~`'"^|/\\()\[\]{}]+/g, "");
+  return BLOCKED_WORDS.some(w => {
+    const key = w.toLowerCase();
+    return raw.includes(key) || compact.includes(key);
+  });
+}
+
 function extractKrwPrices(text) {
   if (!text) return [];
   const s = String(text);
@@ -111,6 +134,12 @@ export default async function handler(req, res) {
   const fallbackName = (req.query.name || "").toString().trim();
 
   if (!q) return res.status(400).json({ error: "검색어가 필요해요." });
+  if (hasBlockedWord(q) || hasBlockedWord(fallbackName)) {
+    return res.status(400).json({
+      error: "부적절한 검색어는 조회할 수 없어요.",
+      blocked: true
+    });
+  }
 
   const key = process.env.SERPER_API_KEY;
   if (!key) {
