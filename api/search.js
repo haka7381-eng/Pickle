@@ -130,7 +130,10 @@ export default async function handler(req, res) {
   };
 
   async function searchWeb(targetQuery, mustContain) {
-    const webQuery = /가격|최저가/.test(targetQuery) ? targetQuery : (targetQuery + " 가격");
+    const cleanBase = /가격|최저가/.test(targetQuery) ? targetQuery : (targetQuery + " 가격");
+    const webQuery =
+      cleanBase +
+      " -site:blog.naver.com -site:cafe.naver.com -site:post.naver.com -site:tistory.com -site:youtube.com -site:instagram.com";
     const webRes = await fetch("https://google.serper.dev/search", {
       method: "POST",
       headers,
@@ -138,9 +141,20 @@ export default async function handler(req, res) {
     });
     const out = [];
     if (!webRes.ok) return out;
+    const blockedHosts = [
+      "blog.naver.com", "cafe.naver.com", "post.naver.com", "in.naver.com",
+      "tistory.com", "brunch.co.kr", "velog.io",
+      "youtube.com", "youtu.be", "instagram.com", "facebook.com", "x.com", "twitter.com", "threads.net",
+      "namu.wiki", "dcinside.com", "theqoo.net", "ppomppu.co.kr", "fmkorea.com", "ruliweb.com", "clien.net"
+    ];
     const webData = await webRes.json();
     const organic = Array.isArray(webData.organic) ? webData.organic : [];
     for (const r of organic) {
+      let host = "";
+      try {
+        host = new URL(r.link || "").hostname.toLowerCase().replace(/^www\.|^m\./, "");
+      } catch {}
+      if (blockedHosts.some(b => host === b || host.endsWith("." + b))) continue;
       const hay = normalizeCode((r.title || "") + " " + (r.snippet || "") + " " + (r.link || ""));
       if (mustContain && !hay.includes(mustContain)) continue;
       let prices = [];
