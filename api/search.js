@@ -15,9 +15,14 @@ function extractKrwPrices(text) {
   while ((m = re.exec(s)) !== null) {
     const rawMatch = m[0];
     const hasCurrency = /원|₩|KRW/i.test(rawMatch);
+    if (!hasCurrency) continue;
+    const before = s.slice(Math.max(0, m.index - 8), m.index);
+    const after = s.slice(m.index + rawMatch.length, m.index + rawMatch.length + 10);
+    // "30,000원 할인", "19,900원 쿠폰", "월 19,900원", "배송비 3,000원" 등 부가 금액 제외
+    if (/(?:월|할인|쿠폰|적립|캐시백|포인트|배송비|무료배송)\s*$/.test(before)) continue;
+    if (/^\s*(?:할인|쿠폰|적립|캐시백|포인트|차감|인하|이상|이하|카드|청구)/.test(after)) continue;
     const num = Number(m[1].replace(/,/g, ""));
-    // 10,000원 ~ 5,000,000원 사이만 의류 가격 후보로 인정 (연도/상품코드/배송비 제외)
-    if (hasCurrency && num >= 10000 && num <= 5000000) {
+    if (num >= 10000 && num <= 5000000) {
       found.push(num);
     }
   }
@@ -137,8 +142,13 @@ export default async function handler(req, res) {
       }
     }
 
-    // 가격이 잡힌 웹 검색 결과가 있으면 가격 낮은 순으로 반환
-    const pricedWeb = items.filter(i => i.lprice > 0).sort((a, b) => a.lprice - b.lprice);
+    // 가격이 잡힌 웹 검색 결과가 있으면 이상치(할인액/적립금 등) 제외 후 가격 낮은 순으로 반환
+    let pricedWeb = items.filter(i => i.lprice > 0).sort((a, b) => a.lprice - b.lprice);
+    if (pricedWeb.length >= 3) {
+      const median = pricedWeb[Math.floor(pricedWeb.length / 2)].lprice;
+      const sane = pricedWeb.filter(i => i.lprice >= median * 0.45);
+      if (sane.length > 0) pricedWeb = sane;
+    }
     const unpricedWeb = items.filter(i => i.lprice === 0).slice(0, 3);
 
     if (pricedWeb.length > 0) {
