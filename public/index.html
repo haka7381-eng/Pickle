@@ -543,9 +543,12 @@ $("fileInput").addEventListener("change", async ev => {
     if (data.storePrice) $("store").value = data.storePrice;
     $("manualBox").classList.add("open");
     const filled = [data.name, data.code, data.storePrice].filter(Boolean).length;
-    $("ocrStatus").textContent = filled
-      ? "인식 완료! 아래 값을 확인하고 비교를 눌러 주세요."
-      : "사진에서 글자를 못 찾았어요. 더 선명하게 찍거나 직접 입력해 주세요.";
+    if (data.code || data.name) {
+      $("ocrStatus").textContent = "인식 완료! 바로 최저가 비교 중...";
+      $("searchBtn").click();
+    } else {
+      $("ocrStatus").textContent = "사진에서 글자를 못 찾았어요. 더 선명하게 찍거나 직접 입력해 주세요.";
+    }
   } catch (err) {
     $("manualBox").classList.add("open");
     $("ocrStatus").textContent = "인식 오류: " + err.message;
