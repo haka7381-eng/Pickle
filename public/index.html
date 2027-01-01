@@ -342,7 +342,7 @@ body {
           <input id="code" class="input" type="text" placeholder="품번 (예: S25WWF-DJ21)">
           <input id="store" class="input" type="number" inputmode="numeric" placeholder="매장 할인가(원)">
         </div>
-        <button id="searchBtn" type="button" class="btn-dark">네이버 쇼핑 최저가 비교</button>
+        <button id="searchBtn" type="button" class="btn-dark">온라인 최저가 자동 비교</button>
         <p id="searchStatus" class="status"></p>
       </div>
     </section>
@@ -449,7 +449,7 @@ function renderResults(items, store) {
       <img src="${i.image}" alt="">
       <div class="m-left">
         <div class="m-name">${strip(i.title)}</div>
-        <div class="m-meta">${i.mallName || "판매처"}${idx === 0 ? ' <span class="badge">최저</span>' : ""}</div>
+        <div class="m-meta">${i.mallName || "판매처"}${i.delivery ? " · " + strip(i.delivery) : ""}${idx === 0 ? ' <span class="badge">최저</span>' : ""}</div>
       </div>
       <div class="m-price">${fmt(i.lprice)}원</div>
     </a>`).join("");
@@ -530,7 +530,7 @@ $("searchBtn").addEventListener("click", async () => {
   }
   updateQuickLinks(query);
   $("searchBtn").disabled = true;
-  $("searchStatus").textContent = "네이버 쇼핑에서 최저가 찾는 중...";
+  $("searchStatus").textContent = "구글 쇼핑에서 최저가 찾는 중...";
   try {
     const res = await fetch("/api/search?q=" + encodeURIComponent(query));
     const data = await res.json();
