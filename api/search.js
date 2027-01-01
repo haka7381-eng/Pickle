@@ -142,19 +142,47 @@ export default async function handler(req, res) {
     const out = [];
     if (!webRes.ok) return out;
     const blockedHosts = [
-      "blog.naver.com", "cafe.naver.com", "post.naver.com", "in.naver.com",
+      "blog.naver.com", "cafe.naver.com", "post.naver.com", "in.naver.com", "news.naver.com", "n.news.naver.com", "v.daum.net", "news.daum.net",
       "tistory.com", "brunch.co.kr", "velog.io",
       "youtube.com", "youtu.be", "instagram.com", "facebook.com", "x.com", "twitter.com", "threads.net",
-      "namu.wiki", "dcinside.com", "theqoo.net", "ppomppu.co.kr", "fmkorea.com", "ruliweb.com", "clien.net"
+      "namu.wiki", "wikipedia.org", "dcinside.com", "theqoo.net", "ppomppu.co.kr", "fmkorea.com", "ruliweb.com", "clien.net", "instiz.net", "fomos.kr",
+      "chosun.com", "donga.com", "joongang.co.kr", "hankyung.com", "mk.co.kr", "mt.co.kr", "yonhapnews.co.kr", "yna.co.kr",
+      "newsis.com", "news1.kr", "edaily.co.kr", "fnnews.com", "sedaily.com", "heraldcorp.com", "asiae.co.kr",
+      "munhwa.com", "khan.co.kr", "hani.co.kr", "hankookilbo.com", "segye.com", "kmib.co.kr", "kukinews.com",
+      "sbs.co.kr", "kbs.co.kr", "mbc.co.kr", "jtbc.co.kr", "ytn.co.kr", "tvchosun.com", "mbn.co.kr",
+      "zdnet.co.kr", "etnews.com", "bloter.net", "newspim.com", "wikitree.co.kr", "insight.co.kr", "dispatch.co.kr",
+      "fashionbiz.co.kr", "apparelnews.co.kr", "beautynury.com", "cosinkorea.com", "cncnews.co.kr", "cmn.co.kr",
+      "bntnews.co.kr", "topstarnews.net", "sportschosun.com", "osen.co.kr", "xportsnews.com", "newsen.com", "mydaily.co.kr",
+      "news.nate.com", "news.zum.com", "news.sbs.co.kr", "news.kbs.co.kr", "news.jtbc.co.kr"
     ];
+    const knownMallHosts = [
+      "danawa.com", "enuri.com", "shoppinghow.kakao.com", "smartstore.naver.com", "brand.naver.com", "shopping.naver.com",
+      "coupang.com", "musinsa.com", "kream.co.kr", "oliveyoung.co.kr", "hwahae.co.kr", "10x10.co.kr", "artbox.co.kr", "poom.co.kr",
+      "bunjang.co.kr", "daangn.com", "hmall.com", "ssg.com", "lotteon.com", "gmarket.co.kr", "auction.co.kr", "11st.co.kr",
+      "wconcept.co.kr", "29cm.co.kr", "ssfshop.com", "kolonmall.com", "thehyundai.com", "shinsegaemall.ssg.com",
+      "a-bly.com", "zigzag.kr", "gsshop.com", "cjonstyle.com", "shoppingntmall.com", "elandmall.co.kr", "fashionplus.co.kr",
+      "halfclub.com", "lfmall.co.kr", "shinsegaetvshopping.com", "ohou.se", "gift.kakao.com", "eqlstore.com", "trenbe.com", "mustit.co.kr", "balaan.co.kr",
+      "nature.co.kr", "torriden.com", "kakaostyle.com"
+    ];
+    const productPathRe = /\/(goods|product|products|item|items|shop|mall|display\/goods|display\/detail|goods_view|pcode=)/i;
+    const articlePathRe = /\/(news|article|articles|press|magazine|editorial|story|board|community|forum|review|blog)\//i;
+    const newsHostRe = /(^|\.)(news|mnews|entertain|sports|media|press|biz|magazine)\./i;
+
     const webData = await webRes.json();
     const organic = Array.isArray(webData.organic) ? webData.organic : [];
     for (const r of organic) {
       let host = "";
+      let path = "";
       try {
-        host = new URL(r.link || "").hostname.toLowerCase().replace(/^www\.|^m\./, "");
+        const u = new URL(r.link || "");
+        host = u.hostname.toLowerCase().replace(/^www\.|^m\./, "");
+        path = (u.pathname || "") + (u.search || "");
       } catch {}
       if (blockedHosts.some(b => host === b || host.endsWith("." + b))) continue;
+      if (newsHostRe.test(host) || articlePathRe.test(path)) continue;
+      const isKnownMall = knownMallHosts.some(k => host === k || host.endsWith("." + k));
+      const isProductPage = productPathRe.test(path);
+      if (!isKnownMall && !isProductPage) continue;
       const hay = normalizeCode((r.title || "") + " " + (r.snippet || "") + " " + (r.link || ""));
       if (mustContain && !hay.includes(mustContain)) continue;
       let prices = [];
