@@ -585,8 +585,17 @@ $("searchBtn").addEventListener("click", async () => {
       } catch {}
     }
     $("searchStatus").textContent = items.length ? items.length + "건 조회 완료 (배송비·옵션 별도 확인)" : "";
+    if ($("ocrStatus").textContent.includes("비교 중")) {
+      $("ocrStatus").textContent = items.length ? "인식·최저가 비교 완료! 아래 결과를 확인하세요." : "인식 완료! 아래 검색 결과를 확인해 주세요.";
+    }
+    if (items.length) {
+      document.querySelector(".verdict-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   } catch (err) {
     $("searchStatus").textContent = "조회 오류: " + err.message;
+    if ($("ocrStatus").textContent.includes("비교 중")) {
+      $("ocrStatus").textContent = "최저가 조회 중 오류가 발생했어요.";
+    }
   } finally {
     $("searchBtn").disabled = false;
   }
