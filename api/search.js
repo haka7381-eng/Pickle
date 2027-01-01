@@ -105,40 +105,54 @@ export default async function handler(req, res) {
     "Content-Type": "application/json"
   };
 
-  try {
-    // 1) Google 일반 웹 검색 (/search) — 한국 의류 품번 정확도 최고!
-    const webQuery = /가격|최저가/.test(q) ? q : (q + " 가격");
+  async function searchWebForCode(targetQuery, targetCode) {
+    const webQuery = /가격|최저가/.test(targetQuery) ? targetQuery : (targetQuery + " 가격");
     const webRes = await fetch("https://google.serper.dev/search", {
       method: "POST",
       headers,
       body: JSON.stringify({ q: webQuery, gl: "kr", hl: "ko", num: 10 })
     });
+    const out = [];
+    if (!webRes.ok) return out;
+    const webData = await webRes.json();
+    const organic = Array.isArray(webData.organic) ? webData.organic : [];
+    for (const r of organic) {
+      const hay = normalizeCode((r.title || "") + " " + (r.snippet || "") + " " + (r.link || ""));
+      if (targetCode && !hay.includes(targetCode)) continue;
+      let prices = [];
+      if (r.priceRange) prices = prices.concat(extractKrwPrices(r.priceRange));
+      if (r.snippet) prices = prices.concat(extractKrwPrices(r.snippet));
+      if (r.title) prices = prices.concat(extractKrwPrices(r.title));
+      const lowest = prices.length ? Math.min(...prices) : 0;
+      out.push({
+        title: r.title || "",
+        lprice: lowest,
+        rawPrice: lowest ? ("₩" + lowest.toLocaleString("ko-KR")) : "",
+        mallName: mallFromUrl(r.link || ""),
+        link: r.link || "",
+        image: "",
+        delivery: lowest ? "웹 검색 추출 · 상세 확인" : "판매처에서 가격 확인"
+      });
+    }
+    return out;
+  }
 
-    const items = [];
-    if (webRes.ok) {
-      const webData = await webRes.json();
-      const organic = Array.isArray(webData.organic) ? webData.organic : [];
+  try {
+    // 1) Google 일반 웹 검색 (/search) — 한국 의류 품번 정확도 최고!
+    let usedCode = code;
+    let items = await searchWebForCode(q, code);
 
-      for (const r of organic) {
-        const hay = normalizeCode((r.title || "") + " " + (r.snippet || "") + " " + (r.link || ""));
-        // 품번 검색 시 실제 품번이 포함된 결과만 채택 (다른 상품 오매칭 방지!)
-        if (code && !hay.includes(code)) continue;
-
-        let prices = [];
-        if (r.priceRange) prices = prices.concat(extractKrwPrices(r.priceRange));
-        if (r.snippet) prices = prices.concat(extractKrwPrices(r.snippet));
-        if (r.title) prices = prices.concat(extractKrwPrices(r.title));
-        const lowest = prices.length ? Math.min(...prices) : 0;
-
-        items.push({
-          title: r.title || "",
-          lprice: lowest,
-          rawPrice: lowest ? ("₩" + lowest.toLocaleString("ko-KR")) : "",
-          mallName: mallFromUrl(r.link || ""),
-          link: r.link || "",
-          image: "",
-          delivery: lowest ? "웹 검색 추출 · 상세 확인" : "판매처에서 가격 확인"
-        });
+    // 바코드에 색상·사이즈(보통 끝 3~6자리)가 붙어 0건일 때 자동 축약 재검색
+    if (code && items.length === 0 && code.length >= 12) {
+      for (const trim of [6, 5, 3]) {
+        const shortCode = code.slice(0, code.length - trim);
+        if (shortCode.length < 7) continue;
+        const retryItems = await searchWebForCode(shortCode, shortCode);
+        if (retryItems.length > 0) {
+          items = retryItems;
+          usedCode = shortCode;
+          break;
+        }
       }
     }
 
@@ -154,7 +168,7 @@ export default async function handler(req, res) {
     if (pricedWeb.length > 0) {
       return res.status(200).json({
         mode: "web",
-        codeDetected: code || null,
+        codeDetected: usedCode || null,
         items: pricedWeb.concat(unpricedWeb).slice(0, 8)
       });
     }
