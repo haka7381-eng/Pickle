@@ -99,6 +99,32 @@ body {
   padding: 26px 20px 20px;
   text-align: center;
 }
+.cat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+}
+.cat-btn {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 36px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.cat-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
 .scan-headline {
   font-size: 22px;
   font-weight: 800;
@@ -327,8 +353,13 @@ body {
 
   <main id="scr-scan" class="screen active">
     <section class="scan-card">
-      <h1 class="scan-headline">이 옷, 매장이 더 쌀까?</h1>
-      <p class="scan-desc">아울렛·백화점 택만 찍어 보세요</p>
+      <div class="cat-row" role="tablist" aria-label="카테고리 선택">
+        <button type="button" class="cat-btn active" data-cat="fashion">👕 옷</button>
+        <button type="button" class="cat-btn" data-cat="beauty">💄 화장품</button>
+        <button type="button" class="cat-btn" data-cat="goods">🎁 굿즈</button>
+      </div>
+      <h1 class="scan-headline">이거, 매장이 더 쌀까?</h1>
+      <p id="scanDesc" class="scan-desc">아울렛·백화점 옷 택만 찍어 보세요</p>
       <input id="fileInput" class="file-in" type="file" accept="image/*">
       <label for="fileInput" class="scan-btn">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
@@ -420,11 +451,62 @@ function switchTab(id) {
   if (id === "history") renderHistory();
 }
 
+const CAT_META = {
+  fashion: {
+    label: "옷",
+    desc: "아울렛·백화점 옷 택만 찍어 보세요",
+    namePh: "상품명 (선택, 예: 스노우피크 퍼피나)",
+    codePh: "품번 (예: N264UDW020)",
+    links: [
+      { label: "네이버 쇼핑", url: q => "https://search.shopping.naver.com/search/all?query=" + q },
+      { label: "쿠팡 검색", url: q => "https://www.coupang.com/np/search?q=" + q },
+      { label: "무신사 검색", url: q => "https://www.musinsa.com/search/goods?keyword=" + q }
+    ]
+  },
+  beauty: {
+    label: "화장품",
+    desc: "화장품 제품명·용량·바코드를 찍어 보세요",
+    namePh: "제품명·용량 (예: 토리든 다이브인 세럼 50ml)",
+    codePh: "바코드 (선택)",
+    links: [
+      { label: "올리브영", url: q => "https://www.oliveyoung.co.kr/store/search/getSearchMain.do?query=" + q },
+      { label: "쿠팡 검색", url: q => "https://www.coupang.com/np/search?q=" + q },
+      { label: "네이버 쇼핑", url: q => "https://search.shopping.naver.com/search/all?query=" + q }
+    ]
+  },
+  goods: {
+    label: "굿즈",
+    desc: "소품·캐릭터 굿즈 택이나 바코드를 찍어 보세요",
+    namePh: "캐릭터·상품명 (예: 치이카와 하치와레 키링)",
+    codePh: "바코드/모델명 (선택)",
+    links: [
+      { label: "네이버 쇼핑", url: q => "https://search.shopping.naver.com/search/all?query=" + q },
+      { label: "쿠팡 검색", url: q => "https://www.coupang.com/np/search?q=" + q },
+      { label: "텐바이텐", url: q => "https://www.10x10.co.kr/search/search_result.asp?rect=" + q }
+    ]
+  }
+};
+let currentCat = "fashion";
+
+function setCategory(cat) {
+  currentCat = CAT_META[cat] ? cat : "fashion";
+  const m = CAT_META[currentCat];
+  document.querySelectorAll(".cat-btn").forEach(b => b.classList.toggle("active", b.dataset.cat === currentCat));
+  $("scanDesc").textContent = m.desc;
+  $("name").placeholder = m.namePh;
+  $("code").placeholder = m.codePh;
+  updateQuickLinks(($("code").value || $("name").value || "").trim());
+}
+
 function updateQuickLinks(q) {
-  const e = encodeURIComponent(q);
-  $("qNaver").href = "https://search.shopping.naver.com/search/all?query=" + e;
-  $("qCoupang").href = "https://www.coupang.com/np/search?q=" + e;
-  $("qMusinsa").href = "https://www.musinsa.com/search/goods?keyword=" + e;
+  const e = encodeURIComponent(q || "");
+  const links = CAT_META[currentCat].links;
+  const ids = ["qNaver", "qCoupang", "qMusinsa"];
+  ids.forEach((id, i) => {
+    const el = $(id);
+    el.textContent = links[i].label;
+    el.href = e ? links[i].url(e) : links[i].url("").replace(/\?.*$/, "");
+  });
 }
 
 function renderResults(items, store) {
@@ -469,7 +551,7 @@ function renderHistory() {
     const mode = d.diff > 0 ? "store" : d.diff < 0 ? "online" : "tie";
     const label = d.diff > 0 ? "매장 승" : d.diff < 0 ? "온라인 승" : "비교";
     return `<button type="button" class="hist-btn" data-idx="${idx}">
-      <div><div class="h-title">${d.name || d.code}</div><div class="h-sub">${d.code} · 매장 ${fmt(d.store)}원</div></div>
+      <div><div class="h-title">${d.name || d.code}</div><div class="h-sub">${CAT_META[d.category || "fashion"].label} · ${d.code || d.name} · 매장 ${fmt(d.store)}원</div></div>
       <span class="h-pill ${mode}">${label}</span>
     </button>`;
   }).join("") : '<p class="disclaimer" style="padding:18px 0">아직 비교한 기록이 없어요.<br>택 스캔 탭에서 검색하면 여기에 쌓여요.</p>';
@@ -477,6 +559,7 @@ function renderHistory() {
   $("histList").querySelectorAll(".hist-btn").forEach(btn => {
     btn.addEventListener("click", () => {
       const d = list[Number(btn.dataset.idx)];
+      setCategory(d.category || "fashion");
       $("name").value = d.name || "";
       $("code").value = d.code || "";
       $("store").value = d.store || "";
@@ -487,6 +570,7 @@ function renderHistory() {
   });
 }
 
+document.querySelectorAll(".cat-btn").forEach(btn => btn.addEventListener("click", () => setCategory(btn.dataset.cat)));
 document.querySelectorAll(".nav-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.nav)));
 $("toggleManual").addEventListener("click", () => $("manualBox").classList.toggle("open"));
 
@@ -532,7 +616,7 @@ $("fileInput").addEventListener("change", async ev => {
     const res = await fetch("/api/ocr", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image: dataUrl })
+      body: JSON.stringify({ image: dataUrl, category: currentCat })
     });
     const text = await res.text();
     let data = {};
@@ -561,26 +645,29 @@ $("searchBtn").addEventListener("click", async () => {
   const code = $("code").value.trim();
   const name = $("name").value.trim();
   const store = Number($("store").value || 0);
-  const query = code || name;
+  const query = currentCat === "fashion" ? (code || name) : (name || code);
   if (!query) {
-    $("searchStatus").textContent = "품번이나 상품명을 먼저 입력해 주세요.";
+    $("searchStatus").textContent = currentCat === "fashion" ? "품번이나 상품명을 먼저 입력해 주세요." : "제품명이나 바코드를 먼저 입력해 주세요.";
     return;
   }
   updateQuickLinks(query);
   $("searchBtn").disabled = true;
-  $("searchStatus").textContent = "구글 쇼핑에서 최저가 찾는 중...";
+  $("searchStatus").textContent = "최저가 찾는 중...";
   try {
-    const res = await fetch("/api/search?q=" + encodeURIComponent(query));
+    const params = new URLSearchParams({ q: query, category: currentCat });
+    if (name) params.set("name", name);
+    const res = await fetch("/api/search?" + params.toString());
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "조회 실패");
     const items = data.items || [];
     renderResults(items, store);
     if (items.length) {
-      const lowest = Math.min(...items.map(i => Number(i.lprice)));
-      const diff = store > 0 ? lowest - store : 0;
+      const priced = items.filter(i => Number(i.lprice) > 0);
+      const lowest = priced.length ? Math.min(...priced.map(i => Number(i.lprice))) : 0;
+      const diff = store > 0 && lowest > 0 ? lowest - store : 0;
       try {
         localStorage.setItem("tc:" + query.replace(/\s+/g, "_"), JSON.stringify({
-          name: name || query, code: code || query, store, diff, items: items.slice(0, 5), ts: Date.now()
+          category: currentCat, name: name || query, code: code || query, store, diff, items: items.slice(0, 5), ts: Date.now()
         }));
       } catch {}
     }
