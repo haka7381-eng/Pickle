@@ -22,7 +22,7 @@ export default async function handler(req, res) {
       '이 옷 가격택 사진에서 브랜드/상품명, 품번, 최종 판매(할인) 가격 숫자를 찾아 JSON으로만 답해 주세요. ' +
       '형식: {"name":"","code":"","storePrice":0}. 없으면 빈 문자열/0.';
     const r = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" +
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=" +
         encodeURIComponent(key),
       {
         method: "POST",
