@@ -291,22 +291,84 @@ body {
 .tip-text { font-size: 14px; color: var(--sub); line-height: 1.6; margin: 0; }
 .tip-text strong { color: var(--text); }
 
+.hist-filter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+.hf-btn {
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 34px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.hf-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.hist-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.hist-row:last-child { border-bottom: 0; }
 .hist-btn {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  width: 100%;
+  gap: 10px;
   padding: 14px 2px;
   border: 0;
-  border-bottom: 1px solid var(--line);
   background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.hist-btn:last-child { border-bottom: 0; padding-bottom: 2px; }
+.star-btn {
+  flex: none;
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  padding: 8px 2px 8px 6px;
+  color: var(--mute);
+  cursor: pointer;
+}
+.star-btn.on { color: #F59E0B; }
+.verdict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.bm-inline {
+  border: 0;
+  background: rgba(0,0,0,.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bm-inline.on { background: #F59E0B; color: #FFFFFF; }
 .h-title { font-size: 15px; font-weight: 700; }
 .h-sub { font-size: 12px; color: var(--sub); margin-top: 2px; }
 .h-pill { flex: none; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
@@ -385,7 +447,10 @@ body {
 
     <section class="verdict-card">
       <div id="verdict" class="status-banner">
-        <span id="vPill" class="sb-pill"></span>
+        <div class="verdict-head">
+          <span id="vPill" class="sb-pill" style="margin-bottom:0"></span>
+          <button type="button" id="vBookmark" class="bm-inline" style="display:none">☆ 북마크</button>
+        </div>
         <p id="vBig" class="sb-big"></p>
         <p id="vSub" class="sb-sub"></p>
       </div>
@@ -418,6 +483,10 @@ body {
   <main id="scr-history" class="screen">
     <section class="card">
       <h2>최근 스캔 기록</h2>
+      <div class="hist-filter">
+        <button type="button" class="hf-btn active" data-hf="all">전체</button>
+        <button type="button" id="hfBmBtn" class="hf-btn" data-hf="bm">★ 북마크 (0)</button>
+      </div>
       <div id="histList"></div>
     </section>
   </main>
@@ -538,37 +607,109 @@ function renderResults(items, store) {
     </a>`).join("");
 }
 
+let currentHistoryKey = "";
+let histFilter = "all";
+
+function syncVerdictBookmarkBtn() {
+  const btn = $("vBookmark");
+  if (!btn || !currentHistoryKey) {
+    if (btn) btn.style.display = "none";
+    return;
+  }
+  try {
+    const raw = localStorage.getItem(currentHistoryKey);
+    if (!raw) { btn.style.display = "none"; return; }
+    const d = JSON.parse(raw);
+    const on = Boolean(d.bookmarked);
+    btn.style.display = "inline-flex";
+    btn.textContent = on ? "★ 북마크됨" : "☆ 북마크";
+    btn.classList.toggle("on", on);
+  } catch {
+    btn.style.display = "none";
+  }
+}
+
+$("vBookmark")?.addEventListener("click", () => {
+  if (!currentHistoryKey) return;
+  try {
+    const raw = localStorage.getItem(currentHistoryKey);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    d.bookmarked = !d.bookmarked;
+    localStorage.setItem(currentHistoryKey, JSON.stringify(d));
+    syncVerdictBookmarkBtn();
+    renderHistory();
+  } catch {}
+});
+
 function renderHistory() {
-  const list = [];
+  const all = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (k && k.startsWith("tc:")) {
-      try { list.push(JSON.parse(localStorage.getItem(k))); } catch {}
+      try { all.push({ key: k, data: JSON.parse(localStorage.getItem(k)) }); } catch {}
     }
   }
-  list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  $("histList").innerHTML = list.length ? list.slice(0, 12).map((d, idx) => {
-    const mode = d.diff > 0 ? "store" : d.diff < 0 ? "online" : "tie";
-    const label = d.diff > 0 ? "매장 승" : d.diff < 0 ? "온라인 승" : "비교";
-    return `<button type="button" class="hist-btn" data-idx="${idx}">
-      <div><div class="h-title">${d.name || d.code}</div><div class="h-sub">${CAT_META[d.category || "fashion"].label} · ${d.code || d.name} · 매장 ${fmt(d.store)}원</div></div>
-      <span class="h-pill ${mode}">${label}</span>
-    </button>`;
-  }).join("") : '<p class="disclaimer" style="padding:18px 0">아직 비교한 기록이 없어요.<br>택 스캔 탭에서 검색하면 여기에 쌓여요.</p>';
+  all.sort((a, b) => (b.data.ts || 0) - (a.data.ts || 0));
+  const bmCount = all.filter(x => x.data.bookmarked).length;
+  const bmTab = $("hfBmBtn");
+  if (bmTab) bmTab.textContent = "★ 북마크 (" + bmCount + ")";
+
+  const list = histFilter === "bm" ? all.filter(x => x.data.bookmarked) : all;
+
+  $("histList").innerHTML = list.length ? list.slice(0, 30).map((entry, idx) => {
+    const d = entry.data;
+    const mode = d.diff > 0 ? "store" : (d.diff < 0 ? "online" : "tie");
+    const label = d.diff > 0 ? "매장 승" : (d.diff < 0 ? "온라인 승" : "비교");
+    const on = Boolean(d.bookmarked);
+    return `<div class="hist-row">
+      <button type="button" class="hist-btn" data-idx="${idx}">
+        <div><div class="h-title">${d.name || d.code}</div><div class="h-sub">${CAT_META[d.category || "fashion"].label} · ${d.code || d.name} · 매장 ${fmt(d.store)}원</div></div>
+        <span class="h-pill ${mode}">${label}</span>
+      </button>
+      <button type="button" class="star-btn ${on ? "on" : ""}" data-key="${entry.key}" aria-label="북마크 토글">${on ? "★" : "☆"}</button>
+    </div>`;
+  }).join("") : (histFilter === "bm"
+    ? '<p class="disclaimer" style="padding:18px 0">아직 북마크한 항목이 없어요.<br>별표(☆)를 눌러 자주 볼 상품을 저장해 보세요.</p>'
+    : '<p class="disclaimer" style="padding:18px 0">아직 비교한 기록이 없어요.<br>택 스캔 탭에서 검색하면 여기에 쌓여요.</p>');
 
   $("histList").querySelectorAll(".hist-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-      const d = list[Number(btn.dataset.idx)];
+      const entry = list[Number(btn.dataset.idx)];
+      const d = entry.data;
+      currentHistoryKey = entry.key;
       setCategory(d.category || "fashion");
       $("name").value = d.name || "";
       $("code").value = d.code || "";
       $("store").value = d.store || "";
       updateQuickLinks(d.code || d.name || "");
       renderResults(d.items || [], d.store || 0);
+      syncVerdictBookmarkBtn();
       switchTab("scan");
     });
   });
+
+  $("histList").querySelectorAll(".star-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.key;
+      try {
+        const d = JSON.parse(localStorage.getItem(key));
+        d.bookmarked = !d.bookmarked;
+        localStorage.setItem(key, JSON.stringify(d));
+        if (currentHistoryKey === key) syncVerdictBookmarkBtn();
+        renderHistory();
+      } catch {}
+    });
+  });
 }
+
+document.querySelectorAll(".hf-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    histFilter = btn.dataset.hf;
+    document.querySelectorAll(".hf-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderHistory();
+  });
+});
 
 document.querySelectorAll(".cat-btn").forEach(btn => btn.addEventListener("click", () => setCategory(btn.dataset.cat)));
 document.querySelectorAll(".nav-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.nav)));
@@ -665,11 +806,19 @@ $("searchBtn").addEventListener("click", async () => {
       const priced = items.filter(i => Number(i.lprice) > 0);
       const lowest = priced.length ? Math.min(...priced.map(i => Number(i.lprice))) : 0;
       const diff = store > 0 && lowest > 0 ? lowest - store : 0;
+      const hKey = "tc:" + query.replace(/\s+/g, "_");
+      currentHistoryKey = hKey;
       try {
-        localStorage.setItem("tc:" + query.replace(/\s+/g, "_"), JSON.stringify({
-          category: currentCat, name: name || query, code: code || query, store, diff, items: items.slice(0, 5), ts: Date.now()
+        let prevBm = false;
+        try { prevBm = Boolean(JSON.parse(localStorage.getItem(hKey) || "{}").bookmarked); } catch {}
+        localStorage.setItem(hKey, JSON.stringify({
+          category: currentCat, name: name || query, code: code || query, store, diff, bookmarked: prevBm, items: items.slice(0, 5), ts: Date.now()
         }));
       } catch {}
+      syncVerdictBookmarkBtn();
+    } else {
+      currentHistoryKey = "";
+      syncVerdictBookmarkBtn();
     }
     $("searchStatus").textContent = items.length ? items.length + "건 조회 완료 (배송비·옵션 별도 확인)" : "이 품번 그대로는 온라인 검색 결과가 0건이에요.";
     if ($("ocrStatus").textContent.includes("비교 중")) {
